@@ -254,9 +254,19 @@ fn is_cache_fresh(snapshot: &CatalogSnapshot, now_ts: i64) -> bool {
 }
 
 async fn fetch_remote_catalog() -> Result<(String, Vec<RedeemCodeEntry>), String> {
-    let client = reqwest::Client::builder()
+    // 走统一代理检测（手动配置 > 系统代理 > 本地端口探测），
+    // 避免"开了代理软件但没开系统代理"时兑换码接口直连失败。
+    let proxy = super::download::detect_system_proxy_for_url(REDEEM_CODES_API_URL);
+    let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_secs(HTTP_TIMEOUT_SECS))
         .user_agent(build_user_agent())
+        .no_proxy();
+    if let Some(proxy) = proxy.as_deref() {
+        if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
+            builder = builder.proxy(reqwest_proxy);
+        }
+    }
+    let client = builder
         .build()
         .map_err(|e| format!("无法创建网络客户端：{e}"))?;
 

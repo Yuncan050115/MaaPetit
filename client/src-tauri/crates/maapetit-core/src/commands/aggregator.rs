@@ -1059,15 +1059,22 @@ pub struct AggregatorState {
 }
 impl AggregatorState {
     pub fn new(directory: Option<PathBuf>) -> Result<Self, String> {
-        let client = reqwest::Client::builder()
+        // 走统一代理检测，避免代理软件在跑但没开系统代理时聚合器请求直连失败。
+        let proxy = super::download::detect_system_proxy_for_url(ORIGIN);
+        let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .pool_max_idle_per_host(2)
             .pool_idle_timeout(Duration::from_secs(30))
             .no_gzip()
             .timeout(Duration::from_secs(20))
             .connect_timeout(Duration::from_secs(8))
-            .build()
-            .map_err(|e| e.to_string())?;
+            .no_proxy();
+        if let Some(proxy) = proxy.as_deref() {
+            if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
+                builder = builder.proxy(reqwest_proxy);
+            }
+        }
+        let client = builder.build().map_err(|e| e.to_string())?;
         let mut inner = Inner::default();
         let mut dirty = false;
         if let Some(dir) = &directory {

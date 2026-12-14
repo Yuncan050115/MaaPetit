@@ -34,14 +34,21 @@ fn metadata() -> Value {
 const APP_ID: &str = "bot";
 
 fn request(path: &str, get: bool) -> Result<reqwest::RequestBuilder> {
-    let client = reqwest::Client::builder()
+    // 走统一代理检测，避免代理软件在跑但没开系统代理时微信推送直连失败。
+    let proxy = super::super::download::detect_system_proxy_for_url(ROOT);
+    let mut builder = reqwest::Client::builder()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(36))
-        .build()
-        .map_err(|_| NETWORK)?;
+        .no_proxy();
+    if let Some(proxy) = proxy.as_deref() {
+        if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
+            builder = builder.proxy(reqwest_proxy);
+        }
+    }
+    let client = builder.build().map_err(|_| NETWORK)?;
     let url = format!("{ROOT}/ilink/bot/{path}");
     let r = if get {
         client.get(url)
