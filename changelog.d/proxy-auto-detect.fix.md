@@ -1,0 +1,1 @@
+- (网络) 修复代理软件在运行但未开启系统代理时，MirrorChyan 更新检查与其他外部请求直连失败的问题；新增本地代理端口探测，自动识别 Clash / v2rayN / Shadowsocks 等常见代理。 @your-github-id
