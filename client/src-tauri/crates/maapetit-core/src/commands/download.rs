@@ -265,6 +265,11 @@ pub(crate) fn detect_system_proxy_for_url(target_url: &str) -> Option<String> {
     let scheme = parsed.scheme();
     let host = parsed.host_str()?.to_ascii_lowercase();
 
+    // 本地地址不走任何代理，避免请求被注册表、环境变量或端口探测劫持。
+    if is_local_host(&host) {
+        return None;
+    }
+
     #[cfg(windows)]
     if let Some(proxy) = detect_windows_registry_proxy(scheme, &host) {
         return Some(proxy);
@@ -272,11 +277,6 @@ pub(crate) fn detect_system_proxy_for_url(target_url: &str) -> Option<String> {
 
     if let Some(proxy) = detect_env_proxy(scheme, &host) {
         return Some(proxy);
-    }
-
-    // 本地地址不走代理，包括本地端口探测，避免请求被代理劫持。
-    if is_local_host(&host) {
-        return None;
     }
 
     detect_local_proxy()
@@ -1922,6 +1922,13 @@ mod tests {
         assert!(host_matches_no_proxy("api.github.com", ".github.com"));
         assert!(host_matches_no_proxy("api.github.com", "*"));
         assert!(!host_matches_no_proxy("mygithub.com", "github.com"));
+    }
+
+    #[test]
+    fn local_targets_skip_all_proxy_sources() {
+        for url in ["http://localhost:8080", "http://127.0.0.1:8080"] {
+            assert_eq!(detect_system_proxy_for_url(url), None, "{url}");
+        }
     }
 
     #[test]

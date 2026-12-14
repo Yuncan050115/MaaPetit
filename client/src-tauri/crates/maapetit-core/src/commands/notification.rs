@@ -1381,8 +1381,8 @@ async fn send_qq_bot(
             "QQ 机器人尚未绑定，请先扫码绑定".into(),
         ));
     }
-    // 走统一代理检测，避免代理软件在跑但没开系统代理时 QQ 推送直连失败。
-    let proxy = super::download::detect_system_proxy_for_url(QQ_API_BASE_URL);
+    // 按实际服务地址走统一代理检测，同时让本地 mock 与自定义服务保持直连。
+    let proxy = super::download::detect_system_proxy_for_url(service.api_url);
     let mut builder = reqwest::Client::builder()
         .retry(reqwest::retry::never())
         .redirect(reqwest::redirect::Policy::none())
