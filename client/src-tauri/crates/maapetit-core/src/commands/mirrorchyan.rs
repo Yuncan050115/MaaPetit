@@ -67,7 +67,12 @@ pub async fn check_mirrorchyan_update_impl(
     let cdk = credential::get_credential_if_configured(state, CredentialKind::Cdk)?
         .filter(|value| !value.trim().is_empty());
 
-    let proxy_url = configured_proxy_url(state);
+    // 优先级：用户手动配置代理 > 系统代理（注册表/环境变量/本地端口探测）> 直连。
+    // 与 download.rs 的 GitHub 下载路径保持一致，避免"开了代理软件但没开系统代理"时
+    // MirrorChyan 更新检查直连失败。
+    let proxy_url = configured_proxy_url(state).or_else(|| {
+        super::download::detect_system_proxy_for_url(API_BASES[0])
+    });
     let client = super::download::build_http_client(
         proxy_url.as_deref(),
         Duration::from_secs(6),
