@@ -20,6 +20,8 @@ export function GeneralSection() {
     setShowOptionPreview,
     confirmBeforeDelete,
     setConfirmBeforeDelete,
+    interfaceMotionEnabled,
+    setInterfaceMotionEnabled,
     minimizeToTray,
     setMinimizeToTray,
     releaseWindowWhenIdle,
@@ -62,6 +64,8 @@ export function GeneralSection() {
       setShowOptionPreview: state.setShowOptionPreview,
       confirmBeforeDelete: state.confirmBeforeDelete,
       setConfirmBeforeDelete: state.setConfirmBeforeDelete,
+      interfaceMotionEnabled: state.interfaceMotionEnabled,
+      setInterfaceMotionEnabled: state.setInterfaceMotionEnabled,
       minimizeToTray: state.minimizeToTray,
       setMinimizeToTray: state.setMinimizeToTray,
       releaseWindowWhenIdle: state.releaseWindowWhenIdle,
@@ -316,6 +320,22 @@ export function GeneralSection() {
           </div>
           <div className="mp-set-row-right">
             <SwitchButton value={showOptionPreview} onChange={(v) => setShowOptionPreview(v)} />
+          </div>
+        </div>
+
+        <div className="mp-set-row">
+          <div className="mp-set-row-left">
+            <div className="mp-set-row-label">
+              <span>{t('settings.interfaceMotionEnabled')}</span>
+              <HelpTip alwaysVisible content={t('settings.interfaceMotionEnabledHint')} />
+            </div>
+          </div>
+          <div className="mp-set-row-right">
+            <SwitchButton
+              value={interfaceMotionEnabled}
+              onChange={setInterfaceMotionEnabled}
+              ariaLabel={t('settings.interfaceMotionEnabled')}
+            />
           </div>
         </div>
 

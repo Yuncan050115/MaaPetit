@@ -71,6 +71,7 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 import { useShell } from './ShellContext';
 import { MobileNavTrigger } from './MobileNavTrigger';
 import { MobileSheet } from './MobileSheet';
+import { SelectionIndicator } from '@/components/ui/SelectionIndicator';
 
 const LazyRecentlyClosedPanel = lazy(async () => {
   const module = await import('@/components/RecentlyClosedPanel');
@@ -1106,9 +1107,13 @@ export function DesktopMainWorkspace() {
 
   const presets = projectInterface?.preset ?? [];
   const hasFlows = instances.length > 0;
+  const flowTabLayoutKey = useMemo(
+    () => instances.map((instance) => `${instance.id}:${instance.name}`).join('|'),
+    [instances],
+  );
 
   return (
-    <div key="main-view" className="flex-1 min-h-0 flex flex-col overflow-hidden bg-bg-canvas">
+    <div key="main-view" className="mp-motion-scope flex-1 min-h-0 flex flex-col overflow-hidden bg-bg-canvas">
       {/* Chapter 8 Scheme A 56px Page Header (Mobile: compact 52px header with ☰ + flow picker + ⋯ + Start/Stop) */}
       <header className={clsx('mp-page-header', !isMobile && '!px-5')}>
         <div
@@ -1145,8 +1150,14 @@ export function DesktopMainWorkspace() {
                   onScroll={updateRailFade}
                   role="tablist"
                   aria-label={t('redesign.nav.instances', '自动流')}
-                  className="mp-rail-scroll mp-flow-rail-scroll"
+                  className="relative mp-rail-scroll mp-flow-rail-scroll mp-has-selection-indicator"
                 >
+                  <SelectionIndicator
+                    containerRef={tabRailRef}
+                    activeKey={activeInstance?.id ?? ''}
+                    variant="segmented"
+                    layoutKey={flowTabLayoutKey}
+                  />
                   {instances.map((inst) => {
                     const isActive = inst.id === activeInstance?.id;
                     const isEditing = editingId === inst.id;
@@ -1175,6 +1186,7 @@ export function DesktopMainWorkspace() {
                           }
                         }}
                         data-instance-id={inst.id}
+                        data-selection-key={inst.id}
                         role="tab"
                         aria-selected={isActive}
                         onMouseDown={(e) => {
@@ -1214,7 +1226,7 @@ export function DesktopMainWorkspace() {
                           openInstanceContextMenu(e, inst.id);
                         }}
                         className={clsx(
-                          'group mp-rail-tab max-w-[168px]',
+                          'relative z-[1] group mp-rail-tab max-w-[168px]',
                           isActive && 'active',
                           !isEditing && (canClose || isClosing) && 'mp-rail-tab-closable',
                           isCloseVisible && 'is-close-visible',
