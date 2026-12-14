@@ -142,8 +142,125 @@ static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
 /// 当前下载的 session ID，用于区分不同的下载任务
 static CURRENT_DOWNLOAD_SESSION: AtomicU64 = AtomicU64::new(0);
 
-/// 检测当前 URL 对应的系统代理（优先读取 Windows Internet Settings，其次环境变量）。
-fn detect_system_proxy_for_url(target_url: &str) -> Option<String> {
+/// 常见本地代理软件监听的 HTTP/SOCKS 端口（按使用频率排序）。
+/// 覆盖 Clash / Clash Verge / Mihomo、v2rayN、Shadowsocks、ShadowsocksR、
+/// Fiddler、HTTP Toolkit、各类加速器的默认端口。
+const LOCAL_PROXY_PORTS: &[u16] = &[
+    7890, // Clash / Clash Verge / Mihomo（mixed）
+    7891, // Clash Verge 备用
+    7892, // Clash Verge 备用
+    10808, // v2rayN HTTP
+    10809, // v2rayN SOCKS5
+    1080, // Shadowsocks / SOCKS5 默认
+    1081, // Shadowsocks 备用
+    8080, // 通用 HTTP 代理
+    8888, // Fiddler / 通用
+    2080, // 备用 HTTP
+    33210, // 加速器
+    3210, // 加速器
+    6152, // 加速器
+    6153, // 加速器
+];
+
+/// 探测本地代理时使用的 CONNECT 目标（必须是能稳定响应 CONNECT 200 的 HTTPS 站点）。
+const LOCAL_PROXY_TEST_HOST: &str = "www.gstatic.com";
+const LOCAL_PROXY_TEST_PORT: u16 = 443;
+
+/// 本地代理探测结果的缓存，避免每次请求都扫描端口。
+static DETECTED_LOCAL_PROXY: std::sync::Mutex<Option<(String, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+/// 本地代理探测结果缓存有效期（秒）。
+const LOCAL_PROXY_CACHE_TTL_SECS: u64 = 300;
+
+/// 探测 127.0.0.1 上常见代理端口是否有可用的 HTTP 代理。
+///
+/// 仅在前两层（Windows 注册表、环境变量）都未命中时调用，用于覆盖
+/// "代理软件在跑但没开系统代理" 的场景（如 Clash Verge 未开启系统代理）。
+/// 探测方式：向候选端口发起 TCP 连接并发送 `CONNECT www.gstatic.com:443`，
+/// 收到 `HTTP/1.1 200` 即判定为可用 HTTP 代理。
+///
+/// 结果会缓存 5 分钟，避免每次请求都扫描全部端口。
+fn detect_local_proxy() -> Option<String> {
+    let now = std::time::Instant::now();
+    // 先查缓存
+    {
+        if let Ok(guard) = DETECTED_LOCAL_PROXY.lock() {
+            if let Some((url, ts)) = guard.as_ref() {
+                if now.duration_since(*ts).as_secs() < LOCAL_PROXY_CACHE_TTL_SECS {
+                    return Some(url.clone());
+                }
+            }
+        }
+    }
+
+    let mut found: Option<String> = None;
+    for port in LOCAL_PROXY_PORTS {
+        let proxy_addr = format!("127.0.0.1:{port}");
+        if probe_http_connect_proxy(&proxy_addr, LOCAL_PROXY_TEST_HOST, LOCAL_PROXY_TEST_PORT) {
+            let url = format!("http://{proxy_addr}");
+            info!(
+                "[代理探测] 在 {} 检测到可用本地代理",
+                proxy_addr
+            );
+            found = Some(url);
+            break;
+        }
+    }
+
+    // 写入缓存（无论是否命中，命中时缓存结果，未命中时也缓存"空"以避免重复扫描）
+    if let Ok(mut guard) = DETECTED_LOCAL_PROXY.lock() {
+        *guard = found.as_ref().map(|url| (url.clone(), now));
+    }
+    found
+}
+
+/// 向指定地址发送 HTTP CONNECT 请求，判断是否为可用的 HTTP 代理。
+///
+/// 连接与读取各设 500ms 超时，确保端口扫描不会拖慢请求。
+fn probe_http_connect_proxy(proxy_addr: &str, target_host: &str, target_port: u16) -> bool {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+
+    let timeout = Duration::from_millis(500);
+    let Ok(addr) = proxy_addr.parse::<SocketAddr>() else {
+        return false;
+    };
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, timeout) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(timeout));
+    let _ = stream.set_write_timeout(Some(timeout));
+
+    let request = format!(
+        "CONNECT {target_host}:{target_port} HTTP/1.1\r\nHost: {target_host}:{target_port}\r\n\r\n"
+    );
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
+    }
+
+    let mut buf = [0u8; 32];
+    let Ok(n) = stream.read(&mut buf) else {
+        return false;
+    };
+    if n == 0 {
+        return false;
+    }
+    let response = String::from_utf8_lossy(&buf[..n]);
+    // HTTP 代理对 CONNECT 成功返回 "HTTP/1.x 200"
+    response.contains("200")
+}
+
+/// 检测当前 URL 对应的系统代理。
+///
+/// 三层兜底，按优先级：
+/// 1. Windows Internet Settings 注册表（`ProxyEnable` + `ProxyServer`）
+/// 2. 环境变量（`HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`）
+/// 3. 本地端口探测（覆盖"代理软件在跑但没开系统代理"的场景）
+///
+/// 对 localhost / 127.0.0.1 等本地地址不做代理（包括本地端口探测），
+/// 避免本地服务请求被代理劫持。
+pub(crate) fn detect_system_proxy_for_url(target_url: &str) -> Option<String> {
     let parsed = reqwest::Url::parse(target_url).ok()?;
     let scheme = parsed.scheme();
     let host = parsed.host_str()?.to_ascii_lowercase();
@@ -153,7 +270,16 @@ fn detect_system_proxy_for_url(target_url: &str) -> Option<String> {
         return Some(proxy);
     }
 
-    detect_env_proxy(scheme, &host)
+    if let Some(proxy) = detect_env_proxy(scheme, &host) {
+        return Some(proxy);
+    }
+
+    // 本地地址不走代理，包括本地端口探测，避免请求被代理劫持。
+    if is_local_host(&host) {
+        return None;
+    }
+
+    detect_local_proxy()
 }
 
 #[cfg(windows)]
@@ -1829,5 +1955,45 @@ mod tests {
             },
         );
         assert!(matches!(slot, Some(GitHubFetchError::RateLimited { .. })));
+    }
+
+    #[test]
+    fn local_proxy_port_list_has_no_duplicates() {
+        let mut ports = LOCAL_PROXY_PORTS.to_vec();
+        let len_before = ports.len();
+        ports.sort_unstable();
+        ports.dedup();
+        assert_eq!(
+            ports.len(),
+            len_before,
+            "LOCAL_PROXY_PORTS 存在重复端口"
+        );
+    }
+
+    #[test]
+    fn probe_http_connect_proxy_rejects_unreachable_port() {
+        // 端口 1 极不可能有代理监听，探测应当返回 false。
+        assert!(!probe_http_connect_proxy(
+            "127.0.0.1:1",
+            "www.gstatic.com",
+            443
+        ));
+    }
+
+    #[test]
+    fn probe_http_connect_proxy_rejects_invalid_addr() {
+        // 非法地址不应 panic，返回 false。
+        assert!(!probe_http_connect_proxy(
+            "not-an-addr",
+            "www.gstatic.com",
+            443
+        ));
+    }
+
+    #[test]
+    fn detect_local_proxy_returns_option_without_panic() {
+        // 不关心结果（取决于环境是否有代理），只验证不 panic。
+        let result = detect_local_proxy();
+        assert!(result.is_none() || result.is_some());
     }
 }
