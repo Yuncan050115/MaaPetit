@@ -33,6 +33,34 @@ export function SelectionIndicator({
     let currentAnimation: Animation | null = null;
     let disposed = false;
 
+    // 寻找 container 内部（含自身）实际承担滚动的容器，监听其 scroll 事件。
+    // 如果 SelectionIndicator 挂在不滚动的外层（如 DesktopSidebar 的 <aside>），
+    // 而实际滚动发生在内部 overflow-y-auto 的 <nav> 上，必须监听这个内部容器，
+    // 否则 active 项滚动后 indicator 位置不会更新。
+    const findScrollContainers = (root: HTMLElement): HTMLElement[] => {
+      const results: HTMLElement[] = [];
+      const style = window.getComputedStyle(root);
+      if (
+        (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+        root.scrollHeight > root.clientHeight
+      ) {
+        results.push(root);
+      }
+      root.querySelectorAll<HTMLElement>('*').forEach((el) => {
+        const s = window.getComputedStyle(el);
+        if (
+          (s.overflowY === 'auto' || s.overflowY === 'scroll') &&
+          el.scrollHeight > el.clientHeight
+        ) {
+          results.push(el);
+        }
+      });
+      return results;
+    };
+    const scrollContainers = findScrollContainers(container);
+    const scrollHandler = () => update();
+    scrollContainers.forEach((el) => el.addEventListener('scroll', scrollHandler, { passive: true }));
+
     const findActive = () => Array.from(
       container.querySelectorAll<HTMLElement>('[data-selection-key]'),
     ).find((element) => element.dataset.selectionKey === activeKey);
@@ -90,6 +118,9 @@ export function SelectionIndicator({
 
     return () => {
       disposed = true;
+      scrollContainers.forEach((el) =>
+        el.removeEventListener('scroll', scrollHandler),
+      );
       observer?.disconnect();
       currentAnimation?.cancel();
     };

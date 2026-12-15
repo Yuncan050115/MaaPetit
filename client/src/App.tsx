@@ -1592,10 +1592,10 @@ function App() {
         if (next) {
           const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
           if (!hasAny) {
-            toast.warning(t('residentAssist.toastNoneSelected'), {
-              id: 'dialogue-hotkey-toggle',
-            });
-            return;
+            // 零勾选时自动恢复默认子项再开启，避免关闭态 + 零勾选的交互死锁。
+            for (const feature of explorationFeatures) {
+              store.setExplorationFeature(feature.key, feature.defaultValue);
+            }
           }
           setExplorationEnabled(true);
         } else {
@@ -1683,10 +1683,10 @@ function App() {
         if (next) {
           const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
           if (!hasAny) {
-            toast.warning(t('residentAssist.toastNoneSelected'), {
-              id: 'dialogue-hotkey-toggle',
-            });
-            return;
+            // 零勾选时自动恢复默认子项再开启，避免关闭态 + 零勾选的交互死锁。
+            for (const feature of explorationFeatures) {
+              store.setExplorationFeature(feature.key, feature.defaultValue);
+            }
           }
           setExplorationEnabled(true);
         } else {

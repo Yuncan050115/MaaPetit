@@ -173,10 +173,14 @@ export function ResidentAssistModal({
       );
     };
     updatePose();
-    const observer = new ResizeObserver(updatePose);
-    if (pageRef.current) observer.observe(pageRef.current);
-    if (masterSlotRef.current) observer.observe(masterSlotRef.current);
-    return () => observer.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updatePose);
+      if (pageRef.current) observer.observe(pageRef.current);
+      if (masterSlotRef.current) observer.observe(masterSlotRef.current);
+      if (masterControlRef.current) observer.observe(masterControlRef.current);
+      return () => observer.disconnect();
+    }
+    return undefined;
   }, [open, isPage, assistEnabled]);
 
   useEffect(() => {
@@ -226,7 +230,12 @@ export function ResidentAssistModal({
     }
     const store = useAppStore.getState();
     const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
-    if (!hasAny) return;
+    if (!hasAny) {
+      // 零勾选时自动恢复默认子项再开启，避免关闭态 + 零勾选的交互死锁：
+      // 关闭态下内容区有 inert / pointer-events:none 锁死，总开关拦截 hasAny 不放行，
+      // 桌面端 F9 也有相同拦截，三重锁会让用户完全无法通过界面解卡。
+      handleResetDefaults();
+    }
     setExplorationEnabled(true);
   };
 
@@ -314,7 +323,7 @@ export function ResidentAssistModal({
         <span
           ref={masterSlotRef}
           aria-hidden="true"
-          className="invisible flex items-center gap-2 text-[13px] font-medium whitespace-nowrap"
+          className="invisible flex items-center gap-4 text-[13px] font-medium whitespace-nowrap"
         >
           <span>{t('residentAssist.masterSwitchLabel')}</span>
           <SwitchTrack checked={assistEnabled} />
