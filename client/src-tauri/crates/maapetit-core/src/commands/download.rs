@@ -380,7 +380,7 @@ fn host_matches_no_proxy(host: &str, no_proxy: &str) -> bool {
     host_matches_proxy_override(host, no_proxy)
 }
 
-fn describe_proxy(proxy: &str) -> String {
+pub(crate) fn describe_proxy(proxy: &str) -> String {
     match reqwest::Url::parse(proxy) {
         Ok(parsed) => {
             let host = parsed.host_str().unwrap_or("");

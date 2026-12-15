@@ -101,7 +101,7 @@ pub async fn check_mirrorchyan_update_impl(
         .map_err(|error| format!("创建 HTTP 客户端失败：{error}"))?;
 
         let label = match proxy_url {
-            Some(p) => format!("带代理 {p}"),
+            Some(p) => format!("带代理 {}", super::download::describe_proxy(p)),
             None => "直连".to_string(),
         };
         log::info!("[MirrorChyan] 使用 {label} 尝试更新检查");
