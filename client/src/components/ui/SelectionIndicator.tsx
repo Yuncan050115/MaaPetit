@@ -37,6 +37,21 @@ export function SelectionIndicator({
       container.querySelectorAll<HTMLElement>('[data-selection-key]'),
     ).find((element) => element.dataset.selectionKey === activeKey);
 
+    const findScrollContainers = (root: Element): HTMLElement[] => {
+      const result: HTMLElement[] = [];
+      const walk = (el: Element) => {
+        if (!(el instanceof HTMLElement)) return;
+        const style = getComputedStyle(el);
+        const isScroll =
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          el.scrollHeight > el.clientHeight + 1;
+        if (isScroll) result.push(el);
+        for (const child of Array.from(el.children)) walk(child);
+      };
+      walk(root);
+      return result;
+    };
+
     const update = () => {
       if (disposed) return;
       const active = findActive();
@@ -88,10 +103,14 @@ export function SelectionIndicator({
     const active = findActive();
     if (active) observer?.observe(active);
 
+    const scrollContainers = findScrollContainers(container);
+    scrollContainers.forEach((sc) => sc.addEventListener('scroll', update, { passive: true }));
+
     return () => {
       disposed = true;
       observer?.disconnect();
       currentAnimation?.cancel();
+      scrollContainers.forEach((sc) => sc.removeEventListener('scroll', update));
     };
   }, [activeKey, containerRef, interfaceMotionEnabled, layoutKey]);
 

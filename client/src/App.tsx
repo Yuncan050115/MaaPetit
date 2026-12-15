@@ -1592,10 +1592,9 @@ function App() {
         if (next) {
           const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
           if (!hasAny) {
-            toast.warning(t('residentAssist.toastNoneSelected'), {
-              id: 'dialogue-hotkey-toggle',
-            });
-            return;
+            for (const feature of explorationFeatures) {
+              store.setExplorationFeature(feature.key, feature.defaultValue);
+            }
           }
           setExplorationEnabled(true);
         } else {
@@ -1683,10 +1682,9 @@ function App() {
         if (next) {
           const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
           if (!hasAny) {
-            toast.warning(t('residentAssist.toastNoneSelected'), {
-              id: 'dialogue-hotkey-toggle',
-            });
-            return;
+            for (const feature of explorationFeatures) {
+              store.setExplorationFeature(feature.key, feature.defaultValue);
+            }
           }
           setExplorationEnabled(true);
         } else {

@@ -173,10 +173,11 @@ export function ResidentAssistModal({
       );
     };
     updatePose();
-    const observer = new ResizeObserver(updatePose);
-    if (pageRef.current) observer.observe(pageRef.current);
-    if (masterSlotRef.current) observer.observe(masterSlotRef.current);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePose) : null;
+    if (pageRef.current) observer?.observe(pageRef.current);
+    if (masterSlotRef.current) observer?.observe(masterSlotRef.current);
+    if (masterControlRef.current) observer?.observe(masterControlRef.current);
+    return () => observer?.disconnect();
   }, [open, isPage, assistEnabled]);
 
   useEffect(() => {
@@ -226,7 +227,9 @@ export function ResidentAssistModal({
     }
     const store = useAppStore.getState();
     const hasAny = explorationFeatures.some(({ key }) => !!store.explorationSettings[key]);
-    if (!hasAny) return;
+    if (!hasAny) {
+      handleResetDefaults();
+    }
     setExplorationEnabled(true);
   };
 
@@ -314,7 +317,7 @@ export function ResidentAssistModal({
         <span
           ref={masterSlotRef}
           aria-hidden="true"
-          className="invisible flex items-center gap-2 text-[13px] font-medium whitespace-nowrap"
+          className="invisible flex items-center gap-4 text-[13px] font-medium whitespace-nowrap"
         >
           <span>{t('residentAssist.masterSwitchLabel')}</span>
           <SwitchTrack checked={assistEnabled} />

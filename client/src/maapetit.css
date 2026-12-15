@@ -1544,7 +1544,7 @@ html.dark .mp-ing-chip-purple {
   }
 
   html:not([data-mp-motion='off']) .mp-motion-scope
-    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn) {
+    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn):not(.mp-rail-tab-close):not([data-close-btn]):not(.mp-chip-close) {
     transition:
       color 120ms var(--mp-ease),
       background-color 120ms var(--mp-ease),
@@ -1558,14 +1558,14 @@ html.dark .mp-ing-chip-purple {
 
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   html:not([data-mp-motion='off']) .mp-motion-scope
-    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn):hover {
+    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn):not(.mp-rail-tab-close):not([data-close-btn]):not(.mp-chip-close):hover {
     translate: 0 -1px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-mp-motion='off']) .mp-motion-scope
-    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn):active {
+    button:not(:disabled):not([data-selection-key]):not([role='switch']):not(.mp-btn):not(.mp-icon-btn):not(.mp-rail-tab-close):not([data-close-btn]):not(.mp-chip-close):active {
     translate: 0 0;
     scale: 0.98;
   }
@@ -1649,9 +1649,9 @@ html.dark .mp-ing-chip-purple {
   to { opacity: 1; transform: scale(1); }
 }
 
-html[data-mp-motion='off'] *,
-html[data-mp-motion='off'] *::before,
-html[data-mp-motion='off'] *::after {
+html[data-mp-motion='off'] *:not(.animate-spin):not([class*='spin-']),
+html[data-mp-motion='off'] *:not(.animate-spin):not([class*='spin-'])::before,
+html[data-mp-motion='off'] *:not(.animate-spin):not([class*='spin-'])::after {
   scroll-behavior: auto !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
