@@ -28,17 +28,20 @@ export function SelectionIndicator({
   useEffect(() => {
     const container = containerRef.current;
     const indicator = indicatorRef.current;
-    if (!container || !indicator) return;
+    if (
+      !container ||
+      !indicator ||
+      typeof container.querySelectorAll !== 'function' ||
+      typeof container.getBoundingClientRect !== 'function'
+    ) return;
 
     let currentAnimation: Animation | null = null;
     let disposed = false;
 
     const findActive = () =>
       Array.from(container.querySelectorAll('[data-selection-key]')).find(
-        (element) => {
-          const el = element as HTMLElement | null;
-          return el?.dataset.selectionKey === activeKey;
-        },
+        (element) =>
+          (element as Element).getAttribute('data-selection-key') === activeKey,
       );
 
     const findScrollContainers = (root: Element): HTMLElement[] => {
