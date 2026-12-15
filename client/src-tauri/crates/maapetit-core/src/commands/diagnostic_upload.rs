@@ -70,19 +70,10 @@ pub(super) fn upload(
         .build()
         .map_err(|_| "diagnostic network runtime unavailable".to_string())?;
     let receipt = runtime.block_on(async {
-        // 走统一代理检测，避免代理软件在跑但没开系统代理时诊断上传直连失败。
-        let proxy = super::download::detect_system_proxy_for_url(endpoint.as_str());
-        let mut builder = reqwest::Client::builder()
+        let client = reqwest::Client::builder()
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
-            .no_proxy();
-        if let Some(proxy) = proxy.as_deref() {
-            if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
-                builder = builder.proxy(reqwest_proxy);
-            }
-        }
-        let client = builder
             .build()
             .map_err(|_| "diagnostic HTTP client unavailable".to_string())?;
         for attempt in 0..2 {

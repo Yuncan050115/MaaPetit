@@ -275,17 +275,8 @@ fn http_client(
     operation: NotificationOperation,
     timeout_secs: u64,
 ) -> Result<reqwest::Client, String> {
-    // 走统一代理检测，避免代理软件在跑但没开系统代理时通知推送直连失败。
-    let proxy = super::download::detect_system_proxy_for_url(QQ_PORTAL_BASE_URL);
-    let mut builder = reqwest::Client::builder()
+    reqwest::Client::builder()
         .timeout(Duration::from_secs(timeout_secs))
-        .no_proxy();
-    if let Some(proxy) = proxy.as_deref() {
-        if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
-            builder = builder.proxy(reqwest_proxy);
-        }
-    }
-    builder
         .build()
         .map_err(|error| report_reqwest_error(operation, RequestStage::ClientBuild, &error, None))
 }
@@ -1159,22 +1150,14 @@ async fn send_webhook(
     progress: &Progress,
 ) -> Result<(), Failure> {
     let operation = NotificationOperation::CustomWebhook;
-    let url = config.url.as_deref().unwrap_or("").trim();
-    ensure_http_url(url).map_err(|error| (DeliveryCode::InvalidUrl, error))?;
-    // 走统一代理检测，避免代理软件在跑但没开系统代理时 webhook 推送直连失败。
-    let proxy = super::download::detect_system_proxy_for_url(url);
-    let mut builder = reqwest::Client::builder().no_proxy();
-    if let Some(proxy) = proxy.as_deref() {
-        if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
-            builder = builder.proxy(reqwest_proxy);
-        }
-    }
-    let client = builder.build().map_err(|error| {
+    let client = reqwest::Client::builder().build().map_err(|error| {
         (
             DeliveryCode::ClientInit,
             report_reqwest_error(operation, RequestStage::ClientBuild, &error, None),
         )
     })?;
+    let url = config.url.as_deref().unwrap_or("").trim();
+    ensure_http_url(url).map_err(|error| (DeliveryCode::InvalidUrl, error))?;
     let request = custom_webhook_request(&client, config, title, content)
         .map_err(|error| (DeliveryCode::InvalidConfig, error))?;
     {
@@ -1381,28 +1364,21 @@ async fn send_qq_bot(
             "QQ 机器人尚未绑定，请先扫码绑定".into(),
         ));
     }
-    // 按实际服务地址走统一代理检测，同时让本地 mock 与自定义服务保持直连。
-    let proxy = super::download::detect_system_proxy_for_url(service.api_url);
-    let mut builder = reqwest::Client::builder()
+    let client = reqwest::Client::builder()
         .retry(reqwest::retry::never())
         .redirect(reqwest::redirect::Policy::none())
-        .no_proxy();
-    if let Some(proxy) = proxy.as_deref() {
-        if let Ok(reqwest_proxy) = reqwest::Proxy::all(proxy) {
-            builder = builder.proxy(reqwest_proxy);
-        }
-    }
-    let client = builder.build().map_err(|error| {
-        (
-            DeliveryCode::ClientInit,
-            report_reqwest_error(
-                NotificationOperation::QqSend,
-                RequestStage::ClientBuild,
-                &error,
-                None,
-            ),
-        )
-    })?;
+        .build()
+        .map_err(|error| {
+            (
+                DeliveryCode::ClientInit,
+                report_reqwest_error(
+                    NotificationOperation::QqSend,
+                    RequestStage::ClientBuild,
+                    &error,
+                    None,
+                ),
+            )
+        })?;
     let markdown = config.format.as_deref() == Some("markdown");
     let chunks = if markdown {
         markdown_chunks(config.qq_markdown.as_deref().unwrap_or_default())?
