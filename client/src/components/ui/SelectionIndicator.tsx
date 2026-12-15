@@ -33,19 +33,26 @@ export function SelectionIndicator({
     let currentAnimation: Animation | null = null;
     let disposed = false;
 
-    const findActive = () => Array.from(
-      container.querySelectorAll<HTMLElement>('[data-selection-key]'),
-    ).find((element) => element.dataset.selectionKey === activeKey);
+    const findActive = () =>
+      Array.from(container.querySelectorAll('[data-selection-key]')).find(
+        (element) => {
+          const el = element as HTMLElement | null;
+          return el?.dataset.selectionKey === activeKey;
+        },
+      );
 
     const findScrollContainers = (root: Element): HTMLElement[] => {
       const result: HTMLElement[] = [];
       const walk = (el: Element) => {
-        if (!(el instanceof HTMLElement)) return;
-        const style = getComputedStyle(el);
+        if (
+          typeof (el as HTMLElement).getBoundingClientRect !== 'function'
+        ) return;
+        const htmlEl = el as HTMLElement;
+        const style = getComputedStyle(htmlEl);
         const isScroll =
           (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-          el.scrollHeight > el.clientHeight + 1;
-        if (isScroll) result.push(el);
+          htmlEl.scrollHeight > htmlEl.clientHeight + 1;
+        if (isScroll) result.push(htmlEl);
         for (const child of Array.from(el.children)) walk(child);
       };
       walk(root);
